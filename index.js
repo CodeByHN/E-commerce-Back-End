@@ -31,10 +31,31 @@
 
 import express from "express";
 import cors from "cors"
+import mongoose, { connect } from "mongoose";
+import dotenv from "dotenv";
+import Product from "./models/product.js";
+
 
 const app = express();
+
+dotenv.config();
+
 app.use(cors());
 app.use(express.json());
+
+console.log(process.env.MONGO_URI)
+
+const ConnectDb = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("Mongo DB Connected")
+ } catch (err) {
+  console.log(err);
+ }
+};
+
+ConnectDb();
+
 
 
 let products = [
@@ -55,40 +76,71 @@ let products = [
   },
 ];
 
-app.get("/products", (req, res) => {
-  res.json(products);
+app.get("/products", async (req, res) => {
+  try{
+    const productsFromDB = await Product.find( );
+    res.status(200) .json( productsFromDB);
+  } catch (err) {
+    res.status(500) .json ("something went wrong")
+  }
+  
 });
 
-app.post("/products", (req, res) => {
-  const newProduct = req.body;
+app.post("/products", async (req, res) => {
+  const newProduct  = req.body;
   console.log(newProduct);
-  products.push(newProduct);
-  res.status(201).json(newProduct);
+try{
+const newDBProduct = new Product({
+  id: newProduct.id,
+  name: newProduct.name,
+  price: newProduct. price,
+  imageUrl: newProduct. imageUrl,
+  decs: newProduct. decs,
 });
 
-app.put("/products/:id", (req, res) =>{
+await newDBProduct.save();
+res.status(201). json(newProduct);
+
+}
+catch(err){
+  console.log(err);
+  res.status(500).json("something went wrong" )
+
+}
+
+});
+
+app.put("/products/:id", async (req, res) =>{
    const {id} = req.params;
    const updateproduct= req.body;
    console.log(id);
    console.log(updateproduct);
-  
-   const index =products.findIndex((product)=> product.id === parseInt(id));
-   if(index!== -1){
-    products[index] ={... products[index], ...updateproduct};
-    res.json(products[index]);
-   } else{
+   try {
+    await Product.findOneAndDelete({id: id}, {...updateproduct });
+    res.json("product updated");
 
-   res.status(404).json({message:"product not found"});
+   } catch (err) { 
+    console.log(err)
+      res.status(500).json({message: "server error" })
+   }
     
-  }
 });
 
-app.delete("/products/:id", (req, res)=>{
+app.delete("/products/:id", async (req, res)=>{
    const {id}= req.params;
+   try{
+    const deleteProduct = await Product.findOneAndDlete({id: id});
+    if (deleteProduct) {
+      return res . status(200).json("succesfully Deletec");
+    } else {
+       return res.status(404).json("Product Not Found");
+    }
+   } catch (err) {
+    res.status(500).json("Something went worng")
+   }
    
-   products= products.filter((product)=> product.id !== parseInt(id));
-   res.status(204).send();
-})
+   
+});
 
 app.listen(5050, ()=>{
     console.log("my server is running")
